@@ -1,0 +1,19 @@
+# 编译输出
+bin/
+obj/
+*.pdb
+*.user
+*.suo
+.vs/
+
+# 运行日志
+logs/
+
+# 项目内部资料，不入库
+程序资料与文件/
+WorkBuddy-备份/
+WorkBuddy-开发文档/
+图标/
+
+# 可执行文件，经 Release 分发
+*.exe
