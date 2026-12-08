@@ -1,5 +1,7 @@
 # NV显卡控制面板安装器
 
+[English](README.en.md) | 简体中文
+
 **NVIDIAControlPanel-APPX-Installer** — A Windows utility that checks system status and helps install the legacy NVIDIA Control Panel via APPX. Intended for LTSC and trimmed-down systems without the Microsoft Store.
 
 ---
