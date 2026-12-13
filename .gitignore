@@ -17,3 +17,7 @@ WorkBuddy-开发文档/
 
 # 可执行文件，经 Release 分发
 *.exe
+
+# 发布暂存与本地记忆
+Github发布/
+.workbuddy-ai/

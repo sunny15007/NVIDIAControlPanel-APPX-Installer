@@ -83,12 +83,18 @@ namespace NvidiaPanelTool
                 using (var sc = new ServiceController(name))
                 {
                     if (sc.Status == ServiceControllerStatus.Running) return true;
-                    sc.Start();
+                    if (sc.Status != ServiceControllerStatus.StartPending) sc.Start();
                     sc.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(25));
-                    return sc.Status == ServiceControllerStatus.Running;
+                    return true;
                 }
             }
-            catch (Exception ex) { error = ex.Message; return false; }
+            catch (Exception ex)
+            {
+                // 抛异常不等于没起来，可能是等待超时。复查实际状态，避免误报。
+                if (GetStatus(name) == ServiceControllerStatus.Running) return true;
+                error = ex.Message;
+                return false;
+            }
         }
 
         public static bool Stop(string name, out string error)
@@ -99,12 +105,18 @@ namespace NvidiaPanelTool
                 using (var sc = new ServiceController(name))
                 {
                     if (sc.Status == ServiceControllerStatus.Stopped) return true;
-                    sc.Stop();
+                    if (sc.Status != ServiceControllerStatus.StopPending) sc.Stop();
                     sc.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(25));
-                    return sc.Status == ServiceControllerStatus.Stopped;
+                    return true;
                 }
             }
-            catch (Exception ex) { error = ex.Message; return false; }
+            catch (Exception ex)
+            {
+                // 同上，异常后复查，已停止即视为成功。
+                if (GetStatus(name) == ServiceControllerStatus.Stopped) return true;
+                error = ex.Message;
+                return false;
+            }
         }
 
         /// <summary>直接写注册表改 Start 值。mpssvc 的 SCM 权限受限，sc config 会报拒绝访问 5。</summary>
@@ -145,8 +157,8 @@ namespace NvidiaPanelTool
             {
                 case ServiceControllerStatus.Running: return Lang.T("Running");
                 case ServiceControllerStatus.Stopped: return Lang.T("Stopped");
-                case ServiceControllerStatus.StartPending: return Lang.T("Running");
-                case ServiceControllerStatus.StopPending: return Lang.T("Stopped");
+                case ServiceControllerStatus.StartPending: return Lang.T("Starting");
+                case ServiceControllerStatus.StopPending: return Lang.T("Stopping");
                 default: return st.Value.ToString();
             }
         }

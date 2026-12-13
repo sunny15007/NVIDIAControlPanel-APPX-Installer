@@ -52,6 +52,7 @@ namespace NvidiaPanelTool
 
             _logger.LineWritten += OnLogLine;
             _logger.Write(Lang.T("LogStart", AppVersion));
+            _logger.Write(Lang.T("HintCheckFirst"));
         }
 
         private static string AppVersion
@@ -498,7 +499,7 @@ namespace NvidiaPanelTool
         {
             var r = MessageBox.Show(
                 Lang.T("LogConfirmOff", Lang.T("LblFirewall")) + Environment.NewLine +
-                Lang.T("LogFwDisabled"),
+                Lang.T("MsgFwOffConfirm"),
                 Lang.T("ConfirmTitle"), MessageBoxButtons.OKCancel, MessageBoxIcon.Warning);
             if (r != DialogResult.OK) return;
 
@@ -529,25 +530,29 @@ namespace NvidiaPanelTool
             ShowLog();
             _logger.Write(Lang.T("LogNvOn"));
             bool ok = false;
-            string error = null;
             try
             {
                 await Task.Run(() =>
                 {
                     string err;
-                    bool a = ServiceManager.SetStartValueDirect(ServiceManager.NvDisplay, 2, out err);
-                    bool b = ServiceManager.Start(ServiceManager.NvDisplay, out err);
-                    ok = a && b;
-                    error = err;
+                    bool a = ServiceManager.SetStartValue(ServiceManager.NvDisplay, 2, out err);
+                    bool b = false;
+                    if (a) b = ServiceManager.Start(ServiceManager.NvDisplay, out err);
+                    if (!b)
+                    {
+                        // 未能即时生效，写注册表兜底，重启后按自动启动拉起
+                        ServiceManager.SetStartValueDirect(ServiceManager.NvDisplay, 2, out err);
+                    }
+                    ok = b;
                 });
                 _env = await Task.Run(() => EnvironmentChecker.Check(_logger, true));
                 ApplyResult(_env);
 
                 if (ok)
-                    MessageBox.Show(Lang.T("MsgNvStarted"), Lang.T("MsgTitle"),
+                    MessageBox.Show(Lang.T("MsgNvStartOk"), Lang.T("MsgTitle"),
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                 else
-                    MessageBox.Show(Lang.T("MsgSetFail", error ?? "unknown"), Lang.T("MsgTitle"),
+                    MessageBox.Show(Lang.T("MsgNvStartFail"), Lang.T("MsgTitle"),
                         MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally { SetBusy(false); }
@@ -555,43 +560,60 @@ namespace NvidiaPanelTool
 
         private async void BtnNvOff_Click(object sender, EventArgs e)
         {
-            var r = MessageBox.Show(
-                Lang.T("LogConfirmOff", Lang.T("LblNvSvc")),
-                Lang.T("ConfirmTitle"), MessageBoxButtons.OKCancel, MessageBoxIcon.Warning);
-            if (r != DialogResult.OK) return;
-
             SetBusy(true);
             ShowLog();
             _logger.Write(Lang.T("LogNvOff"));
             bool ok = false;
-            string error = null;
             try
             {
                 await Task.Run(() =>
                 {
                     string err;
                     bool a = ServiceManager.Stop(ServiceManager.NvDisplay, out err);
-                    ServiceManager.SetStartValueDirect(ServiceManager.NvDisplay, 3, out err);
-                    ok = a;
-                    error = err;
+                    bool b = false;
+                    if (a) b = ServiceManager.SetStartValue(ServiceManager.NvDisplay, 3, out err);
+                    if (!(a && b))
+                    {
+                        // 停止或改启动类型未能即时生效，写注册表兜底，重启后生效
+                        ServiceManager.SetStartValueDirect(ServiceManager.NvDisplay, 3, out err);
+                    }
+                    ok = a && b;
                 });
                 _env = await Task.Run(() => EnvironmentChecker.Check(_logger, true));
                 ApplyResult(_env);
 
                 if (ok)
-                    MessageBox.Show(Lang.T("MsgNvStopped"), Lang.T("MsgTitle"),
+                    MessageBox.Show(Lang.T("MsgNvStopOk"), Lang.T("MsgTitle"),
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                 else
-                    MessageBox.Show(Lang.T("MsgSetFail", error ?? "unknown"), Lang.T("MsgTitle"),
+                    MessageBox.Show(Lang.T("MsgNvStopFail"), Lang.T("MsgTitle"),
                         MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally { SetBusy(false); }
         }
 
-        private void BtnLang_Click(object sender, EventArgs e)
+        private async void BtnLang_Click(object sender, EventArgs e)
         {
             Lang.Current = Lang.IsZh ? "en" : "zh";
             ApplyLanguage();
+
+            // 日志区整体换成新语言：清空后重写启动行与提示行
+            _logBuffer.Clear();
+            _txtLog.Clear();
+            _logger.Write(Lang.T("LogStart", AppVersion));
+            _logger.Write(Lang.T("HintCheckFirst"));
+
+            // 已检测过则重跑一次，让检测记录也用新语言输出
+            if (_env != null)
+            {
+                SetBusy(true);
+                try
+                {
+                    _env = await Task.Run(() => EnvironmentChecker.Check(_logger, false));
+                    ApplyResult(_env);
+                }
+                finally { SetBusy(false); }
+            }
         }
 
         private void BtnHelp_Click(object sender, EventArgs e)

@@ -16,9 +16,7 @@ namespace NvidiaPanelTool
         public string GpuDriver = string.Empty;
         public string GpuDriverWin = string.Empty;
         public ServiceControllerStatus? NvStatus;
-        public int NvStart = -1;
         public ServiceControllerStatus? FwStatus;
-        public int FwStart = -1;
         public bool PanelInstalled;
         public string PanelVersion = string.Empty;
         public bool CanInstall;
@@ -69,11 +67,9 @@ namespace NvidiaPanelTool
                 W(Lang.T("LogDriver", Lang.T("NoDriver")));
 
             r.NvStatus = ServiceManager.GetStatus(ServiceManager.NvDisplay);
-            r.NvStart = ServiceManager.GetStartValue(ServiceManager.NvDisplay);
             W(Lang.T("LogNvSvc", RunText(r.NvStatus)));
 
             r.FwStatus = ServiceManager.GetStatus(ServiceManager.Mpssvc);
-            r.FwStart = ServiceManager.GetStartValue(ServiceManager.Mpssvc);
             W(Lang.T("LogFirewall", RunText(r.FwStatus)));
 
             string ver = QueryPanelVersion();
